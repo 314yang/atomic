@@ -1,7 +1,6 @@
 src-tauri/target/
 src-tauri/binaries/
 src-tauri/gen/
-src-tauri/Cargo.lock
 target/
 node_modules/
 dist/
@@ -40,4 +39,3 @@ plugins/obsidian-plugin/data.json
 .github/
 openspec/
 
-.ipynb_checkpoints/

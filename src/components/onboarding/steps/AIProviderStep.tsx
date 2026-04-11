@@ -137,15 +137,27 @@ export function AIProviderStep({ state, dispatch }: AIProviderStepProps) {
     }
   }, [state.provider, state.ollamaHost, checkOllamaConnection]);
 
-  // Check OpenAI Compatible connection
-  const checkOpenaiCompatConnection = useCallback(async (baseUrl: string, apiKey?: string) => {
+  // Check OpenAI Compatible LLM connection
+  const checkLlmConnection = useCallback(async (baseUrl: string, apiKey?: string) => {
     if (!baseUrl.trim()) return;
-    dispatch({ type: 'SET_OPENAI_COMPAT_STATUS', status: 'checking' });
+    dispatch({ type: 'SET_OPENAI_COMPAT_LLM_STATUS', status: 'checking' });
     try {
       await testOpenAICompatConnection(baseUrl, apiKey || undefined);
-      dispatch({ type: 'SET_OPENAI_COMPAT_STATUS', status: 'connected' });
+      dispatch({ type: 'SET_OPENAI_COMPAT_LLM_STATUS', status: 'connected' });
     } catch (e) {
-      dispatch({ type: 'SET_OPENAI_COMPAT_STATUS', status: 'error', error: String(e) });
+      dispatch({ type: 'SET_OPENAI_COMPAT_LLM_STATUS', status: 'error', error: String(e) });
+    }
+  }, [dispatch]);
+
+  // Check OpenAI Compatible Embedding connection
+  const checkEmbeddingConnection = useCallback(async (baseUrl: string, apiKey?: string) => {
+    if (!baseUrl.trim()) return;
+    dispatch({ type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS', status: 'checking' });
+    try {
+      await testOpenAICompatConnection(baseUrl, apiKey || undefined);
+      dispatch({ type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS', status: 'connected' });
+    } catch (e) {
+      dispatch({ type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS', status: 'error', error: String(e) });
     }
   }, [dispatch]);
 
@@ -393,31 +405,60 @@ export function AIProviderStep({ state, dispatch }: AIProviderStepProps) {
         <>
           {/* Base URL */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-[var(--color-text-primary)]">Base URL</label>
+            <label className="block text-sm font-medium text-[var(--color-text-primary)]">LLM URL</label>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              OpenAI-compatible API endpoint (e.g. http://localhost:8080/v1)
+              OpenAI-compatible API endpoint for LLM (e.g. http://localhost:8080/v1)
             </p>
             <div className="flex gap-2">
               <input
                 type="text"
-                value={state.openaiCompatBaseUrl}
-                onChange={(e) => dispatch({ type: 'SET_OPENAI_COMPAT_BASE_URL', value: e.target.value })}
+                value={state.openaiCompatLlmUrl}
+                onChange={(e) => dispatch({ type: 'SET_OPENAI_COMPAT_LLM_URL', value: e.target.value })}
                 placeholder="http://localhost:8080/v1"
                 className="flex-1 px-3 py-2 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-md text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-colors duration-150 text-sm"
               />
               <Button
                 variant="secondary"
-                onClick={() => checkOpenaiCompatConnection(state.openaiCompatBaseUrl, state.openaiCompatApiKey || undefined)}
-                disabled={!state.openaiCompatBaseUrl.trim() || state.openaiCompatStatus === 'checking'}
+                onClick={() => checkLlmConnection(state.openaiCompatLlmUrl, state.openaiCompatApiKey || undefined)}
+                disabled={!state.openaiCompatLlmUrl.trim() || state.openaiCompatLlmStatus === 'checking'}
               >
-                {state.openaiCompatStatus === 'checking' ? 'Testing...' : 'Test'}
+                {state.openaiCompatLlmStatus === 'checking' ? 'Testing...' : 'Test'}
               </Button>
             </div>
-            {state.openaiCompatStatus === 'connected' && (
-              <p className="text-sm text-green-500">Connected successfully</p>
+            {state.openaiCompatLlmStatus === 'connected' && (
+              <p className="text-sm text-green-500">LLM Connected</p>
             )}
-            {state.openaiCompatStatus === 'error' && (
-              <p className="text-sm text-red-500">{state.openaiCompatError}</p>
+            {state.openaiCompatLlmStatus === 'error' && (
+              <p className="text-sm text-red-500">{state.openaiCompatLlmError}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-[var(--color-text-primary)]">Embedding URL</label>
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              OpenAI-compatible API endpoint for embeddings (e.g. http://localhost:11434/v1)
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={state.openaiCompatEmbeddingUrl}
+                onChange={(e) => dispatch({ type: 'SET_OPENAI_COMPAT_EMBEDDING_URL', value: e.target.value })}
+                placeholder="http://localhost:11434/v1"
+                className="flex-1 px-3 py-2 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-md text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-colors duration-150 text-sm"
+              />
+              <Button
+                variant="secondary"
+                onClick={() => checkEmbeddingConnection(state.openaiCompatEmbeddingUrl, state.openaiCompatApiKey || undefined)}
+                disabled={!state.openaiCompatEmbeddingUrl.trim() || state.openaiCompatEmbeddingStatus === 'checking'}
+              >
+                {state.openaiCompatEmbeddingStatus === 'checking' ? 'Testing...' : 'Test'}
+              </Button>
+            </div>
+            {state.openaiCompatEmbeddingStatus === 'connected' && (
+              <p className="text-sm text-green-500">Embedding Connected</p>
+            )}
+            {state.openaiCompatEmbeddingStatus === 'error' && (
+              <p className="text-sm text-red-500">{state.openaiCompatEmbeddingError}</p>
             )}
           </div>
 

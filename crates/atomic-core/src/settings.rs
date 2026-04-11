@@ -24,7 +24,8 @@ pub const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("wiki_strategy", "centroid"),
     ("chat_model", "anthropic/claude-sonnet-4.6"),
     ("auto_tagging_enabled", "true"),
-    ("openai_compat_base_url", ""),
+    ("openai_compat_llm_url", ""),
+    ("openai_compat_embedding_url", ""),
     ("openai_compat_embedding_model", ""),
     ("openai_compat_llm_model", ""),
     ("openai_compat_embedding_dimension", "1536"),
@@ -51,6 +52,25 @@ pub fn migrate_settings(conn: &Connection) -> Result<(), AtomicCoreError> {
 
         if !exists {
             set_setting(conn, key, default_value)?;
+        }
+    }
+
+    // Migrate old openai_compat_base_url to new dual URL fields
+    migrate_openai_compat_urls(conn)?;
+
+    Ok(())
+}
+
+/// Migrate old openai_compat_base_url to new dual URL fields
+fn migrate_openai_compat_urls(conn: &Connection) -> Result<(), AtomicCoreError> {
+    let old_url = get_setting(conn, "openai_compat_base_url").unwrap_or_default();
+    if !old_url.is_empty() {
+        let llm_url = get_setting(conn, "openai_compat_llm_url").unwrap_or_default();
+        let embedding_url = get_setting(conn, "openai_compat_embedding_url").unwrap_or_default();
+
+        if llm_url.is_empty() && embedding_url.is_empty() {
+            set_setting(conn, "openai_compat_llm_url", &old_url)?;
+            set_setting(conn, "openai_compat_embedding_url", &old_url)?;
         }
     }
     Ok(())
