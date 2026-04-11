@@ -43,57 +43,6 @@ The central architectural principle is the separation of **business logic** from
                                        └────────────┘
 ```
 
-### `atomic-core` — The Facade
-
-`AtomicCore` is a `Clone` wrapper around `Arc<Database>` that exposes every operation: CRUD, search, embedding, wiki generation, chat, clustering, tag compaction, and import. It is completely transport-agnostic.
-
-The key design decision is **callback-based eventing**: operations that produce async events (embedding, chat) accept `Fn(EmbeddingEvent)` or `Fn(ChatEvent)` closures. The core doesn't know or care how events are delivered — it just calls the closure. This makes it usable from any Rust context without pulling in Tauri, actix, or any framework.
-
-### `src-tauri` — Desktop Wrapper
-
-The Tauri app spawns `atomic-server` as a **sidecar process** and exposes a single IPC command (`get_local_server_config`) that returns the server's base URL and auth token. The frontend then connects to the sidecar over HTTP/WebSocket, exactly as it would to a standalone `atomic-server`. On exit, Tauri kills the sidecar.
-
-### `atomic-server` — Headless HTTP Wrapper
-
-The standalone server wraps `atomic-core` with a full REST API (~78 routes) plus a WebSocket endpoint and a Streamable HTTP MCP endpoint. The same thin-wrapper pattern applies: each route handler unpacks HTTP request params, calls `core.method()`, returns JSON.
-
-Events flow through `tokio::sync::broadcast` — route handlers send `ServerEvent` variants into the channel, and WebSocket clients receive them. The event bridge converts `atomic-core` callbacks into broadcast messages, mirroring how Tauri bridges them to `app_handle.emit()`.
-
-Authentication uses named, revocable API tokens stored as SHA-256 hashes. A default token is auto-created on first run. Managed via CLI subcommands or REST endpoints.
-
-### Frontend Transport Abstraction
-
-The React frontend defines a `Transport` interface with `invoke()` and `subscribe()` methods. Both Tauri and browser environments use `HttpTransport`, which maps command names to HTTP specs (method, path, body/query transforms) via a command map and receives events via WebSocket. In Tauri, the frontend first calls `get_local_server_config` via Tauri IPC to get the sidecar's URL and token, then uses `HttpTransport` for everything else.
-
-This means the React code is transport-unaware — it calls `transport.invoke('create_atom', args)` and `transport.subscribe('embedding-complete', handler)` regardless of environment.
-
-## AI Provider Abstraction
-
-AI capabilities are pluggable via trait-based providers:
-- `EmbeddingProvider` — batch embedding generation
-- `LlmProvider` — chat completions
-- `StreamingLlmProvider` — streaming completions with tool calling
-
-Two implementations exist: **OpenRouter** (cloud, default) and **Ollama** (local). Factory functions return `Arc<dyn Trait>` based on the configured provider type. Adding a new provider requires implementing the traits and adding a factory branch — no changes to embedding, wiki, chat, or any consumer code.
-
-Provider configuration is stored in the settings table (SQLite key-value pairs). OpenRouter uses separate model settings for embedding, tagging, wiki, and chat. Ollama auto-discovers available models from the running server.
-
-### `ios/` — Native iOS App
-
-A SwiftUI app that connects to `atomic-server` over HTTP. It's another thin client — no local database, no Rust bindings, just a REST API client. Focused on reading and writing atoms on the go.
-
-The project uses **XcodeGen** (`project.yml`) to generate the Xcode project, so `AtomicMobile.xcodeproj` is a build artifact — edit `project.yml` and Swift sources, not the `.xcodeproj` directly.
-
-Key files:
-- `ios/project.yml` — XcodeGen project definition (deployment target, build settings)
-- `ios/AtomicMobile/AtomicApp.swift` — Entry point, routes to setup or main view
-- `ios/AtomicMobile/APIClient.swift` — HTTP client for `atomic-server` REST API
-- `ios/AtomicMobile/AtomStore.swift` — Observable state management
-- `ios/AtomicMobile/Theme.swift` — Colors matching the shared design system
-- `ios/AtomicMobile/Models.swift` — Codable models matching server JSON shapes
-
-Development is fully headless (no Xcode GUI required). Uses `xcodebuild` + `xcrun simctl` from the terminal, with screen sharing to view the simulator.
-
 ## Workspace Structure
 
 ```
@@ -120,39 +69,65 @@ databases/                  # Local data dir (registry.db + per-DB files)
 - **Virtualization**: @tanstack/react-virtual
 - **AI**: OpenRouter or Ollama (pluggable), tiktoken for token counting
 
-## Common Commands
 
+## 启动命令
+
+端口分配
+- **44381** - atomic-server 后端
+- **44380** - atomic-mcp-bridge
+- **1420** - 前端开发服务器
+
+常用命令
 ```bash
-# Development
-npm run tauri dev             # Desktop app (frontend + Tauri)
-npm run dev                   # Frontend only
 cargo check                   # Check all workspace crates
 cargo test                    # Run all tests
 cargo check -p atomic-core    # Check specific crate
 
+# 1. 检查端口是否被占用
+ss -tlnp | grep -E '4438[01]|1420'
+# 2. 如果被占用，杀掉旧进程
+kill -9
+
+# mold 链接器（Ubuntu 22.04+ / Debian 12+）
+sudo apt update
+sudo apt install mold
 # Standalone server (--data-dir defaults to current directory)
-cargo run -p atomic-server -- serve --port 8080
-cargo run -p atomic-server -- --data-dir /path/to/data serve --port 8080
+# with mcp bridge compile,port:44380
+nohup cargo run -p atomic-server -- serve --port 44381 > /mnt/workspace/logs/atomic-backend.log 2>&1 &
+cargo run -p atomic-server -- --data-dir /path/to/data serve --port 44381
+
+# 前端
+nohup npm run dev > /mnt/workspace/logs/atomic-frontend.log 2>&1 &
+
 
 # Token management
 cargo run -p atomic-server -- token create --name "my-laptop"
 cargo run -p atomic-server -- token list
 cargo run -p atomic-server -- token revoke <token-id>
-
-# iOS app (headless dev workflow)
-cd ios && xcodegen generate                      # Regenerate .xcodeproj from project.yml
-xcodebuild -project ios/AtomicMobile.xcodeproj \
-  -scheme AtomicMobile \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
-xcrun simctl install booted <path-to-.app>       # Install on running simulator
-xcrun simctl launch booted com.atomic.mobile     # Launch app
-xcrun simctl terminate booted com.atomic.mobile  # Stop app before reinstall
-open -a Simulator                                # Show simulator window (view via screen sharing)
-
-# Production
-npm run tauri build
-npm run release:patch         # Bump version and build
 ```
+
+## 检查状态
+
+```bash
+# 检查后端
+curl http://localhost:44381/health
+
+# 检查日志
+tail -20 /mnt/workspace/logs/atomic-backend.log
+tail -20 /mnt/workspace/logs/atomic-mcp-bridge.log
+tail -20 /mnt/workspace/logs/atomic-frontend.log
+```
+
+## OpenSpec 工作流
+
+1. 用户用 `/opsx:propose "需求描述"` 提出需求
+2. 创建变更：`openspec new change <name>`
+3. 填写 artifacts：proposal → specs → design → tasks
+4. 验证：`openspec validate <name>`
+5. 执行任务并更新 tasks.md
+6. 归档：`openspec archive <name>`
+
+
 
 ## Database
 
