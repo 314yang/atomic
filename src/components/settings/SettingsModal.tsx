@@ -262,7 +262,8 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [openrouterContextLength, setOpenrouterContextLength] = useState('');
 
   // OpenAI Compatible settings
-  const [openaiCompatBaseUrl, setOpenaiCompatBaseUrl] = useState('');
+  const [openaiCompatLlmUrl, setOpenaiCompatLlmUrl] = useState('');
+  const [openaiCompatEmbeddingUrl, setOpenaiCompatEmbeddingUrl] = useState('');
   const [openaiCompatApiKey, setOpenaiCompatApiKey] = useState('');
   const [openaiCompatShowApiKey, setOpenaiCompatShowApiKey] = useState(false);
   const [openaiCompatEmbeddingModel, setOpenaiCompatEmbeddingModel] = useState('');
@@ -270,8 +271,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [openaiCompatLlmModel, setOpenaiCompatLlmModel] = useState('');
   const [openaiCompatContextLength, setOpenaiCompatContextLength] = useState('65536');
   const [openaiCompatTimeoutSecs, setOpenaiCompatTimeoutSecs] = useState('300');
-  const [openaiCompatStatus, setOpenaiCompatStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
-  const [openaiCompatError, setOpenaiCompatError] = useState<string | null>(null);
+  const [openaiCompatLlmStatus, setOpenaiCompatLlmStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
+  const [openaiCompatLlmError, setOpenaiCompatLlmError] = useState<string | null>(null);
+  const [openaiCompatEmbeddingStatus, setOpenaiCompatEmbeddingStatus] = useState<'idle' | 'checking' | 'connected' | 'error'>('idle');
+  const [openaiCompatEmbeddingError, setOpenaiCompatEmbeddingError] = useState<string | null>(null);
 
   // Ollama settings
   const [ollamaHost, setOllamaHost] = useState('http://127.0.0.1:11434');
@@ -683,7 +686,8 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     setOllamaLlmModel(settings.ollama_llm_model || 'llama3.2');
     setOllamaContextLength(settings.ollama_context_length || '65536');
     setOllamaTimeoutSecs(settings.ollama_timeout_secs || '120');
-    setOpenaiCompatBaseUrl(settings.openai_compat_base_url || '');
+    setOpenaiCompatLlmUrl(settings.openai_compat_llm_url || '');
+    setOpenaiCompatEmbeddingUrl(settings.openai_compat_embedding_url || '');
     setOpenaiCompatApiKey(settings.openai_compat_api_key || '');
     setOpenaiCompatEmbeddingModel(settings.openai_compat_embedding_model || '');
     setOpenaiCompatEmbeddingDimension(settings.openai_compat_embedding_dimension || '1536');
@@ -767,17 +771,31 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     setPendingEmbeddingChange(null);
   };
 
-  // Test OpenAI Compatible connection
-  const checkOpenaiCompatConnection = useCallback(async (baseUrl: string, apiKey?: string) => {
+  // Test OpenAI Compatible LLM connection
+  const checkLlmConnection = useCallback(async (baseUrl: string, apiKey?: string) => {
     if (!baseUrl.trim()) return;
-    setOpenaiCompatStatus('checking');
-    setOpenaiCompatError(null);
+    setOpenaiCompatLlmStatus('checking');
+    setOpenaiCompatLlmError(null);
     try {
       await testOpenAICompatConnection(baseUrl, apiKey || undefined);
-      setOpenaiCompatStatus('connected');
+      setOpenaiCompatLlmStatus('connected');
     } catch (e) {
-      setOpenaiCompatStatus('error');
-      setOpenaiCompatError(String(e));
+      setOpenaiCompatLlmStatus('error');
+      setOpenaiCompatLlmError(String(e));
+    }
+  }, []);
+
+  // Test OpenAI Compatible Embedding connection
+  const checkEmbeddingConnection = useCallback(async (baseUrl: string, apiKey?: string) => {
+    if (!baseUrl.trim()) return;
+    setOpenaiCompatEmbeddingStatus('checking');
+    setOpenaiCompatEmbeddingError(null);
+    try {
+      await testOpenAICompatConnection(baseUrl, apiKey || undefined);
+      setOpenaiCompatEmbeddingStatus('connected');
+    } catch (e) {
+      setOpenaiCompatEmbeddingStatus('error');
+      setOpenaiCompatEmbeddingError(String(e));
     }
   }, []);
 
@@ -799,8 +817,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       } finally {
         setIsTesting(false);
       }
-    } else if (value === 'openai_compat' && openaiCompatBaseUrl.trim()) {
-      checkOpenaiCompatConnection(openaiCompatBaseUrl, openaiCompatApiKey || undefined);
+    } else if (value === 'openai_compat' && (openaiCompatLlmUrl.trim() || openaiCompatEmbeddingUrl.trim())) {
+      if (openaiCompatLlmUrl.trim()) checkLlmConnection(openaiCompatLlmUrl, openaiCompatApiKey || undefined);
+      if (openaiCompatEmbeddingUrl.trim()) checkEmbeddingConnection(openaiCompatEmbeddingUrl, openaiCompatApiKey || undefined);
     }
   };
 
@@ -1068,8 +1087,40 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                       </div>
                     )}
                     {provider === 'openrouter' && !isTesting && testResult === 'error' && (
-                      <div className="flex items-center gap-2 text-sm text-red-500">
-                        <div className="w-2 h-2 rounded-full bg-red-500" />
+<div className="flex items-center gap-2">
+                        {(openaiCompatLlmUrl.trim() || openaiCompatEmbeddingUrl.trim()) && (openaiCompatLlmStatus === 'checking' || openaiCompatEmbeddingStatus === 'checking') && (
+                          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                            <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                            </svg>
+                            Testing...
+                          </div>
+                        )}
+                        {openaiCompatLlmStatus === 'connected' && openaiCompatLlmUrl.trim() && (
+                          <div className="flex items-center gap-2 text-sm text-green-500">
+                            <div className="w-2 h-2 rounded-full bg-green-500" />
+                            LLM OK
+                          </div>
+                        )}
+                        {openaiCompatEmbeddingStatus === 'connected' && openaiCompatEmbeddingUrl.trim() && (
+                          <div className="flex items-center gap-2 text-sm text-green-500">
+                            <div className="w-2 h-2 rounded-full bg-green-500" />
+                            Embedding OK
+                          </div>
+                        )}
+                        {openaiCompatLlmStatus === 'error' && openaiCompatLlmUrl.trim() && (
+                          <div className="flex items-center gap-2 text-sm text-red-500">
+                            <div className="w-2 h-2 rounded-full bg-red-500" />
+                            {openaiCompatLlmError}
+                          </div>
+                        )}
+                        {openaiCompatEmbeddingStatus === 'error' && openaiCompatEmbeddingUrl.trim() && (
+                          <div className="flex items-center gap-2 text-sm text-red-500">
+                            <div className="w-2 h-2 rounded-full bg-red-500" />
+                            {openaiCompatEmbeddingError}
+                          </div>
+                        )}
                         {testError || 'Connection failed'}
                       </div>
                     )}
@@ -1430,46 +1481,121 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     <>
                       <div className="space-y-2">
                         <label className="block text-sm font-medium text-[var(--color-text-primary)]">
-                          Base URL
+                          LLM URL
                         </label>
                         <p className="text-xs text-[var(--color-text-secondary)]">
-                          OpenAI-compatible API endpoint (e.g. http://localhost:8080/v1)
+                          OpenAI-compatible API endpoint for LLM (e.g. http://localhost:8080/v1)
                         </p>
-                        <input
-                          type="text"
-                          value={openaiCompatBaseUrl}
-                          onChange={(e) => setOpenaiCompatBaseUrl(e.target.value)}
-                          onBlur={() => {
-                            autoSave('openai_compat_base_url', openaiCompatBaseUrl);
-                            if (openaiCompatBaseUrl.trim()) {
-                              checkOpenaiCompatConnection(openaiCompatBaseUrl, openaiCompatApiKey || undefined);
-                            }
-                          }}
-                          placeholder="http://localhost:8080/v1"
-                          className="w-full px-3 py-2 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-md text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-colors duration-150"
-                        />
-                        {openaiCompatStatus === 'checking' && (
-                          <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                            <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                            </svg>
-                            Testing connection...
-                          </div>
-                        )}
-                        {openaiCompatStatus === 'connected' && (
-                          <div className="flex items-center gap-2 text-sm text-green-500">
-                            <div className="w-2 h-2 rounded-full bg-green-500" />
-                            Connected
-                          </div>
-                        )}
-                        {openaiCompatStatus === 'error' && (
-                          <div className="flex items-center gap-2 text-sm text-red-500">
-                            <div className="w-2 h-2 rounded-full bg-red-500" />
-                            {openaiCompatError || 'Connection failed'}
-                          </div>
-                        )}
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={openaiCompatLlmUrl}
+                            onChange={(e) => setOpenaiCompatLlmUrl(e.target.value)}
+                            onBlur={() => {
+                              autoSave('openai_compat_llm_url', openaiCompatLlmUrl);
+                              if (openaiCompatLlmUrl.trim()) {
+                                checkLlmConnection(openaiCompatLlmUrl, openaiCompatApiKey || undefined);
+                              }
+                            }}
+                            placeholder="http://localhost:8080/v1"
+                            className="flex-1 px-3 py-2 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-md text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-colors duration-150"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (openaiCompatLlmUrl.trim()) {
+                                checkLlmConnection(openaiCompatLlmUrl, openaiCompatApiKey || undefined);
+                              }
+                            }}
+                            disabled={!openaiCompatLlmUrl.trim() || openaiCompatLlmStatus === 'checking'}
+                            className="px-3 py-2 text-sm bg-[var(--color-accent)] text-white rounded-md hover:bg-[var(--color-accent)]/90 disabled:opacity-30 disabled:cursor-not-allowed transition-colors duration-150"
+                          >
+                            Test
+                          </button>
+                        </div>
                       </div>
+
+                      <div className="space-y-2">
+                        <label className="block text-sm font-medium text-[var(--color-text-primary)]">
+                          Embedding URL
+                        </label>
+                        <p className="text-xs text-[var(--color-text-secondary)]">
+                          OpenAI-compatible API endpoint for embeddings (e.g. http://localhost:11434/v1)
+                        </p>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={openaiCompatEmbeddingUrl}
+                            onChange={(e) => setOpenaiCompatEmbeddingUrl(e.target.value)}
+                            onBlur={() => {
+                              autoSave('openai_compat_embedding_url', openaiCompatEmbeddingUrl);
+                              if (openaiCompatEmbeddingUrl.trim()) {
+                                checkEmbeddingConnection(openaiCompatEmbeddingUrl, openaiCompatApiKey || undefined);
+                              }
+                            }}
+                            placeholder="http://localhost:11434/v1"
+                            className="flex-1 px-3 py-2 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-md text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-colors duration-150"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (openaiCompatEmbeddingUrl.trim()) {
+                                checkEmbeddingConnection(openaiCompatEmbeddingUrl, openaiCompatApiKey || undefined);
+                              }
+                            }}
+                            disabled={!openaiCompatEmbeddingUrl.trim() || openaiCompatEmbeddingStatus === 'checking'}
+                            className="px-3 py-2 text-sm bg-[var(--color-accent)] text-white rounded-md hover:bg-[var(--color-accent)]/90 disabled:opacity-30 disabled:cursor-not-allowed transition-colors duration-150"
+                          >
+                            Test
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* LLM Status */}
+                      {openaiCompatLlmStatus === 'checking' && openaiCompatLlmUrl.trim() && (
+                        <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                          <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          Testing LLM...
+                        </div>
+                      )}
+                      {openaiCompatLlmStatus === 'connected' && openaiCompatLlmUrl.trim() && (
+                        <div className="flex items-center gap-2 text-sm text-green-500">
+                          <div className="w-2 h-2 rounded-full bg-green-500" />
+                          LLM Connected
+                        </div>
+                      )}
+                      {openaiCompatLlmStatus === 'error' && openaiCompatLlmUrl.trim() && (
+                        <div className="flex items-center gap-2 text-sm text-red-500">
+                          <div className="w-2 h-2 rounded-full bg-red-500" />
+                          {openaiCompatLlmError}
+                        </div>
+                      )}
+
+                      {/* Embedding Status */}
+                      {openaiCompatEmbeddingStatus === 'checking' && openaiCompatEmbeddingUrl.trim() && (
+                        <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                          <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          Testing Embedding...
+                        </div>
+                      )}
+                      {openaiCompatEmbeddingStatus === 'connected' && openaiCompatEmbeddingUrl.trim() && (
+                        <div className="flex items-center gap-2 text-sm text-green-500">
+                          <div className="w-2 h-2 rounded-full bg-green-500" />
+                          Embedding Connected
+                        </div>
+                      )}
+                      {openaiCompatEmbeddingStatus === 'error' && openaiCompatEmbeddingUrl.trim() && (
+                        <div className="flex items-center gap-2 text-sm text-red-500">
+                          <div className="w-2 h-2 rounded-full bg-red-500" />
+                          {openaiCompatEmbeddingError}
+                        </div>
+                      )}
 
                       <div className="space-y-2">
                         <label className="block text-sm font-medium text-[var(--color-text-primary)]">
