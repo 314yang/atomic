@@ -1755,7 +1755,7 @@ impl AtomicCore {
         // (covers: URL, API key, model, provider type)
         let retry_keys = [
             "provider", "embedding_model", "ollama_embedding_model", "ollama_host",
-            "openai_compat_embedding_model", "openai_compat_base_url", "openai_compat_api_key",
+            "openai_compat_embedding_model", "openai_compat_llm_url", "openai_compat_embedding_url", "openai_compat_api_key",
             "openrouter_api_key",
         ];
         let mut retried_failed = 0i32;
@@ -1800,7 +1800,7 @@ impl AtomicCore {
                 Ok(config.openrouter_api_key.as_ref().map_or(false, |k| !k.is_empty()))
             }
             ProviderType::Ollama => Ok(!config.ollama_host.is_empty()),
-            ProviderType::OpenAICompat => Ok(!config.openai_compat_base_url.is_empty()),
+            ProviderType::OpenAICompat => Ok(!config.openai_compat_llm_url.is_empty() || !config.openai_compat_embedding_url.is_empty()),
         }
     }
 

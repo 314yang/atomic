@@ -68,7 +68,8 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         await setSetting('ollama_context_length', state.ollamaContextLength);
         await setSetting('ollama_timeout_secs', state.ollamaTimeoutSecs);
       } else if (state.provider === 'openai_compat') {
-        await setSetting('openai_compat_base_url', state.openaiCompatBaseUrl);
+        await setSetting('openai_compat_llm_url', state.openaiCompatLlmUrl);
+        await setSetting('openai_compat_embedding_url', state.openaiCompatEmbeddingUrl);
         await setSetting('openai_compat_api_key', state.openaiCompatApiKey);
         await setSetting('openai_compat_embedding_model', state.openaiCompatEmbeddingModel);
         await setSetting('openai_compat_embedding_dimension', state.openaiCompatEmbeddingDimension);
