@@ -37,3 +37,7 @@ plugins/obsidian-plugin/data.json
 
 # Claude Code
 .claude/
+.github/
+openspec/
+
+.ipynb_checkpoints/
