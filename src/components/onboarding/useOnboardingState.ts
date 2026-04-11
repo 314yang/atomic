@@ -39,15 +39,18 @@ export interface OnboardingState {
   ollamaContextLength: string;
   ollamaTimeoutSecs: string;
   // OpenAI Compatible
-  openaiCompatBaseUrl: string;
+  openaiCompatLlmUrl: string;
+  openaiCompatEmbeddingUrl: string;
   openaiCompatApiKey: string;
   openaiCompatEmbeddingModel: string;
   openaiCompatEmbeddingDimension: string;
   openaiCompatLlmModel: string;
   openaiCompatContextLength: string;
   openaiCompatTimeoutSecs: string;
-  openaiCompatStatus: 'idle' | 'checking' | 'connected' | 'error';
-  openaiCompatError: string | null;
+  openaiCompatLlmStatus: 'idle' | 'checking' | 'connected' | 'error';
+  openaiCompatLlmError: string | null;
+  openaiCompatEmbeddingStatus: 'idle' | 'checking' | 'connected' | 'error';
+  openaiCompatEmbeddingError: string | null;
 
   // Step 4: Mobile setup
   mobileToken: string | null;
@@ -93,14 +96,16 @@ export type OnboardingAction =
   | { type: 'SET_OLLAMA_CONTEXT_LENGTH'; value: string }
   | { type: 'SET_OLLAMA_TIMEOUT_SECS'; value: string }
   // OpenAI Compatible
-  | { type: 'SET_OPENAI_COMPAT_BASE_URL'; value: string }
+  | { type: 'SET_OPENAI_COMPAT_LLM_URL'; value: string }
+  | { type: 'SET_OPENAI_COMPAT_EMBEDDING_URL'; value: string }
   | { type: 'SET_OPENAI_COMPAT_API_KEY'; value: string }
   | { type: 'SET_OPENAI_COMPAT_EMBEDDING_MODEL'; value: string }
   | { type: 'SET_OPENAI_COMPAT_EMBEDDING_DIMENSION'; value: string }
   | { type: 'SET_OPENAI_COMPAT_LLM_MODEL'; value: string }
   | { type: 'SET_OPENAI_COMPAT_CONTEXT_LENGTH'; value: string }
   | { type: 'SET_OPENAI_COMPAT_TIMEOUT_SECS'; value: string }
-  | { type: 'SET_OPENAI_COMPAT_STATUS'; status: 'idle' | 'checking' | 'connected' | 'error'; error?: string }
+  | { type: 'SET_OPENAI_COMPAT_LLM_STATUS'; status: 'idle' | 'checking' | 'connected' | 'error'; error?: string }
+  | { type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS'; status: 'idle' | 'checking' | 'connected' | 'error'; error?: string }
   // Mobile
   | { type: 'SET_MOBILE_TOKEN'; token: string | null }
   // Data loading
@@ -138,15 +143,18 @@ const initialState: OnboardingState = {
   isLoadingOllamaModels: false,
   ollamaContextLength: '65536',
   ollamaTimeoutSecs: '120',
-  openaiCompatBaseUrl: '',
+  openaiCompatLlmUrl: '',
+  openaiCompatEmbeddingUrl: '',
   openaiCompatApiKey: '',
   openaiCompatEmbeddingModel: '',
   openaiCompatEmbeddingDimension: '1536',
   openaiCompatLlmModel: '',
   openaiCompatContextLength: '65536',
   openaiCompatTimeoutSecs: '300',
-  openaiCompatStatus: 'idle',
-  openaiCompatError: null,
+  openaiCompatLlmStatus: 'idle',
+  openaiCompatLlmError: null,
+  openaiCompatEmbeddingStatus: 'idle',
+  openaiCompatEmbeddingError: null,
   mobileToken: null,
   mobileTokenName: 'mobile-setup',
   feedUrl: '',
@@ -219,8 +227,10 @@ function reducer(state: OnboardingState, action: OnboardingAction): OnboardingSt
       return { ...state, ollamaContextLength: action.value };
     case 'SET_OLLAMA_TIMEOUT_SECS':
       return { ...state, ollamaTimeoutSecs: action.value };
-    case 'SET_OPENAI_COMPAT_BASE_URL':
-      return { ...state, openaiCompatBaseUrl: action.value };
+    case 'SET_OPENAI_COMPAT_LLM_URL':
+      return { ...state, openaiCompatLlmUrl: action.value };
+    case 'SET_OPENAI_COMPAT_EMBEDDING_URL':
+      return { ...state, openaiCompatEmbeddingUrl: action.value };
     case 'SET_OPENAI_COMPAT_API_KEY':
       return { ...state, openaiCompatApiKey: action.value };
     case 'SET_OPENAI_COMPAT_EMBEDDING_MODEL':
@@ -233,8 +243,10 @@ function reducer(state: OnboardingState, action: OnboardingAction): OnboardingSt
       return { ...state, openaiCompatContextLength: action.value };
     case 'SET_OPENAI_COMPAT_TIMEOUT_SECS':
       return { ...state, openaiCompatTimeoutSecs: action.value };
-    case 'SET_OPENAI_COMPAT_STATUS':
-      return { ...state, openaiCompatStatus: action.status, openaiCompatError: action.error || null };
+    case 'SET_OPENAI_COMPAT_LLM_STATUS':
+      return { ...state, openaiCompatLlmStatus: action.status, openaiCompatLlmError: action.error || null };
+    case 'SET_OPENAI_COMPAT_EMBEDDING_STATUS':
+      return { ...state, openaiCompatEmbeddingStatus: action.status, openaiCompatEmbeddingError: action.error || null };
     case 'SET_MOBILE_TOKEN':
       return { ...state, mobileToken: action.token };
     case 'SET_FEED_URL':

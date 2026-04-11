@@ -36,3 +36,6 @@ plugins/obsidian-plugin/data.json
 
 # Claude Code
 .claude/
+.github/
+openspec/
+

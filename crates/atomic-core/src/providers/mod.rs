@@ -54,7 +54,8 @@ pub struct ProviderConfig {
     pub ollama_context_length: usize,
     pub ollama_timeout_secs: u64,
     // OpenAI-compatible settings
-    pub openai_compat_base_url: String,
+    pub openai_compat_llm_url: String,
+    pub openai_compat_embedding_url: String,
     pub openai_compat_api_key: Option<String>,
     pub openai_compat_embedding_model: String,
     pub openai_compat_llm_model: String,
@@ -95,7 +96,10 @@ impl ProviderConfig {
             ollama_timeout_secs: settings.get("ollama_timeout_secs")
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(120), // Default 2 minutes
-            openai_compat_base_url: settings.get("openai_compat_base_url")
+            openai_compat_llm_url: settings.get("openai_compat_llm_url")
+                .cloned()
+                .unwrap_or_default(),
+            openai_compat_embedding_url: settings.get("openai_compat_embedding_url")
                 .cloned()
                 .unwrap_or_default(),
             openai_compat_api_key: settings.get("openai_compat_api_key")
@@ -198,11 +202,15 @@ pub fn create_embedding_provider(config: &ProviderConfig) -> Result<Arc<dyn Embe
             Ok(Arc::new(OllamaProvider::new(Some(config.ollama_host.clone()), Some(config.ollama_timeout_secs))))
         }
         ProviderType::OpenAICompat => {
-            if config.openai_compat_base_url.is_empty() {
-                return Err(ProviderError::Configuration("OpenAI Compatible base URL not configured".to_string()));
-            }
+            let url = if !config.openai_compat_embedding_url.is_empty() {
+                config.openai_compat_embedding_url.clone()
+            } else if !config.openai_compat_llm_url.is_empty() {
+                config.openai_compat_llm_url.clone()
+            } else {
+                return Err(ProviderError::Configuration("OpenAI Compatible URL not configured".to_string()));
+            };
             Ok(Arc::new(OpenAICompatProvider::new(
-                config.openai_compat_base_url.clone(),
+                url,
                 config.openai_compat_api_key.clone(),
                 Some(config.openai_compat_timeout_secs),
             )))
@@ -222,11 +230,15 @@ pub fn create_llm_provider(config: &ProviderConfig) -> Result<Arc<dyn LlmProvide
             Ok(Arc::new(OllamaProvider::new(Some(config.ollama_host.clone()), Some(config.ollama_timeout_secs))))
         }
         ProviderType::OpenAICompat => {
-            if config.openai_compat_base_url.is_empty() {
-                return Err(ProviderError::Configuration("OpenAI Compatible base URL not configured".to_string()));
-            }
+            let url = if !config.openai_compat_llm_url.is_empty() {
+                config.openai_compat_llm_url.clone()
+            } else if !config.openai_compat_embedding_url.is_empty() {
+                config.openai_compat_embedding_url.clone()
+            } else {
+                return Err(ProviderError::Configuration("OpenAI Compatible URL not configured".to_string()));
+            };
             Ok(Arc::new(OpenAICompatProvider::new(
-                config.openai_compat_base_url.clone(),
+                url,
                 config.openai_compat_api_key.clone(),
                 Some(config.openai_compat_timeout_secs),
             )))
@@ -246,11 +258,15 @@ pub fn create_streaming_llm_provider(config: &ProviderConfig) -> Result<Arc<dyn 
             Ok(Arc::new(OllamaProvider::new(Some(config.ollama_host.clone()), Some(config.ollama_timeout_secs))))
         }
         ProviderType::OpenAICompat => {
-            if config.openai_compat_base_url.is_empty() {
-                return Err(ProviderError::Configuration("OpenAI Compatible base URL not configured".to_string()));
-            }
+            let url = if !config.openai_compat_llm_url.is_empty() {
+                config.openai_compat_llm_url.clone()
+            } else if !config.openai_compat_embedding_url.is_empty() {
+                config.openai_compat_embedding_url.clone()
+            } else {
+                return Err(ProviderError::Configuration("OpenAI Compatible URL not configured".to_string()));
+            };
             Ok(Arc::new(OpenAICompatProvider::new(
-                config.openai_compat_base_url.clone(),
+                url,
                 config.openai_compat_api_key.clone(),
                 Some(config.openai_compat_timeout_secs),
             )))
