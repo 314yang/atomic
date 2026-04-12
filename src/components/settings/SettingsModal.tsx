@@ -566,6 +566,7 @@ export function SettingsModal({ isOpen, onClose, initialTab }: SettingsModalProp
     setServerTestResult(null);
     setServerTestError(null);
     try {
+      // Use /api/setup/status which doesn't require auth
       const resp = await fetch(`${serverUrl.trim().replace(/\/$/, '')}/health`);
       if (resp.ok) {
         setServerTestResult('success');

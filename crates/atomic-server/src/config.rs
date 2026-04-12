@@ -57,6 +57,12 @@ pub enum Command {
         #[arg(long, env = "PUBLIC_URL")]
         public_url: Option<String>,
 
+        /// Additional allowed CORS origins (comma-separated, adds to default localhost).
+        /// Default allows http://localhost and http://127.0.0.1 for development.
+        /// Example: https://atomic.example.com
+        #[arg(long, env = "CORS_ORIGINS", default_value = "")]
+        cors_origins: String,
+
         /// Storage backend: "sqlite" (default) or "postgres"
         #[arg(long, default_value = "sqlite", env = "ATOMIC_STORAGE")]
         storage: String,

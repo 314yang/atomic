@@ -51,17 +51,17 @@ async fn main() -> std::io::Result<()> {
         }
 
         // Server mode
-        Some(Command::Serve { port, bind, public_url, storage, database_url }) => {
+        Some(Command::Serve { port, bind, public_url, cors_origins, storage, database_url }) => {
             // Auto-detect public URL on Fly.io if not explicitly set
             let public_url = public_url.or_else(|| {
                 std::env::var("FLY_APP_NAME").ok().map(|name| format!("https://{name}.fly.dev"))
             });
             let manager = create_manager(&data_dir, &storage, database_url.as_deref());
-            run_server(manager, &data_dir.display().to_string(), port, &bind, public_url, log_buffer).await
+            run_server(manager, &data_dir.display().to_string(), port, &bind, public_url, cors_origins, log_buffer).await
         }
         None => {
             let manager = create_manager(&data_dir, "sqlite", None);
-            run_server(manager, &data_dir.display().to_string(), 8080, "127.0.0.1", None, log_buffer).await
+            run_server(manager, &data_dir.display().to_string(), 8080, "127.0.0.1", None, "".to_string(), log_buffer).await
         }
     }
 }
@@ -157,6 +157,7 @@ async fn run_server(
     port: u16,
     bind: &str,
     public_url: Option<String>,
+    cors_origins: String,
     log_buffer: LogBuffer,
 ) -> std::io::Result<()> {
     let manager = Arc::new(manager);
@@ -405,8 +406,25 @@ async fn run_server(
     let bind_owned = bind.to_string();
     let shutdown_manager = Arc::clone(&manager);
 
+    // Build CORS config: default origins + user-defined origins
+    let default_origins = vec!["http://localhost".to_string(), "http://127.0.0.1".to_string()];
+    let mut allowed_origins = default_origins;
+    if !cors_origins.is_empty() {
+        for origin in cors_origins.split(',') {
+            if !origin.is_empty() {
+                allowed_origins.push(origin.trim().to_string());
+            }
+        }
+    }
+
     HttpServer::new(move || {
-        let cors = Cors::permissive();
+        // Build CORS with all allowed origins
+        let cors = allowed_origins.iter().fold(
+            Cors::default()
+                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE"])
+                .allowed_headers(vec!["Authorization", "Content-Type"]),
+            |c, origin| c.allowed_origin(origin.as_str())
+        );
 
         App::new()
             .wrap(cors)

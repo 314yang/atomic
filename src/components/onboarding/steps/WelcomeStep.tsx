@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { BookOpen, Check, Copy } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { isDesktopApp, getTransport, switchTransport } from '../../../lib/transport';
 import { verifyProviderConfigured } from '../../../lib/api';
@@ -46,6 +45,20 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
       });
   }, [isDesktop, dispatch]);
 
+  // If already connected, auto-check provider config and navigate
+  useEffect(() => {
+    if (isDesktop) return;
+    if (!getTransport().isConnected()) return;
+
+    verifyProviderConfigured().then(configured => {
+      if (configured) {
+        onComplete();
+      } else {
+        onNext();
+      }
+    });
+  }, []);
+
   const handleClaim = async () => {
     setIsClaiming(true);
     setClaimError(null);
@@ -76,7 +89,8 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
     dispatch({ type: 'SET_TESTING_SERVER', value: true });
     dispatch({ type: 'SET_SERVER_TEST', result: null });
     try {
-      const resp = await fetch(`${state.serverUrl.trim().replace(/\/$/, '')}/health`);
+      // Use /api/setup/status which doesn't require auth
+      const resp = await fetch(`${state.serverUrl.trim().replace(/\/$/, '')}/api/setup/status`);
       if (resp.ok) {
         dispatch({ type: 'SET_SERVER_TEST', result: 'success' });
       } else {
@@ -95,23 +109,12 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
         baseUrl: state.serverUrl.trim().replace(/\/$/, ''),
         authToken: state.serverToken.trim(),
       });
-      // If the server is already fully set up, skip the rest of the
-      // onboarding wizard and drop the user straight into the app.
-      try {
-        const configured = await verifyProviderConfigured();
-        if (configured) {
-          onComplete();
-          return;
-        }
-      } catch (e) {
-        dispatch({
-          type: 'SET_SERVER_TEST',
-          result: 'error',
-          error: String(e instanceof Error ? e.message : e),
-        });
-        return;
+      const configured = await verifyProviderConfigured();
+      if (configured) {
+        onComplete();
+      } else {
+        onNext();
       }
-      onNext();
     } catch (e) {
       dispatch({ type: 'SET_SERVER_TEST', result: 'error', error: String(e) });
     }
@@ -121,7 +124,9 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
     return (
       <div className="flex flex-col items-center justify-center h-full text-center space-y-6 px-8">
         <div className="w-16 h-16 rounded-2xl bg-[var(--color-accent)]/10 flex items-center justify-center">
-          <BookOpen className="w-8 h-8 text-[var(--color-accent)]" strokeWidth={2} />
+          <svg className="w-8 h-8 text-[var(--color-accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
         </div>
 
         <div>
@@ -179,7 +184,9 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
     return (
       <div className="flex flex-col items-center justify-center h-full text-center space-y-6 px-8">
         <div className="w-16 h-16 rounded-2xl bg-green-500/10 flex items-center justify-center">
-          <Check className="w-8 h-8 text-green-500" strokeWidth={2} />
+          <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
         </div>
 
         <div>
@@ -202,9 +209,13 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
               title="Copy to clipboard"
             >
               {tokenCopied ? (
-                <Check className="w-4 h-4 text-green-500" strokeWidth={2} />
+                <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
               ) : (
-                <Copy className="w-4 h-4 text-[var(--color-text-secondary)]" strokeWidth={2} />
+                <svg className="w-4 h-4 text-[var(--color-text-secondary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
               )}
             </button>
           </div>
@@ -216,23 +227,6 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
         <Button onClick={onNext}>
           Continue
         </Button>
-      </div>
-    );
-  }
-
-  // Web mode: already connected (e.g. returning user with saved config)
-  const isConnected = getTransport().isConnected();
-
-  if (isConnected) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-center space-y-6 px-8">
-        <div className="w-16 h-16 rounded-2xl bg-green-500/10 flex items-center justify-center">
-          <Check className="w-8 h-8 text-green-500" strokeWidth={2} />
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold text-[var(--color-text-primary)] mb-2">Connected</h2>
-          <p className="text-[var(--color-text-secondary)]">You're connected to an Atomic server. Let's configure your AI provider.</p>
-        </div>
       </div>
     );
   }
@@ -252,7 +246,9 @@ export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStep
     return (
       <div className="flex flex-col items-center justify-center h-full text-center space-y-6 px-8">
         <div className="w-16 h-16 rounded-2xl bg-[var(--color-accent)]/10 flex items-center justify-center">
-          <BookOpen className="w-8 h-8 text-[var(--color-accent)]" strokeWidth={2} />
+          <svg className="w-8 h-8 text-[var(--color-accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
         </div>
 
         <div>
