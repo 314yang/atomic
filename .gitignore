@@ -39,3 +39,4 @@ plugins/obsidian-plugin/data.json
 .github/
 openspec/
 
+.ipynb_checkpoints/
