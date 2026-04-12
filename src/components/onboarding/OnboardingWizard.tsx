@@ -4,6 +4,7 @@ import { StepIndicator } from './StepIndicator';
 import { useOnboardingState, STEPS } from './useOnboardingState';
 import { useSettingsStore } from '../../stores/settings';
 import { isDesktopApp, getTransport } from '../../lib/transport';
+import { testOpenAICompatConnection } from '../../lib/api';
 
 import { WelcomeStep } from './steps/WelcomeStep';
 import { AIProviderStep } from './steps/AIProviderStep';
@@ -35,7 +36,9 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           return state.testResult === 'success';
         }
         if (state.provider === 'openai_compat') {
-          return state.openaiCompatStatus === 'connected'
+          const llmOk = state.openaiCompatLlmStatus === 'connected';
+          const embeddingOk = state.openaiCompatEmbeddingStatus === 'connected';
+          return llmOk && embeddingOk
             && !!state.openaiCompatEmbeddingModel
             && !!state.openaiCompatLlmModel;
         }
@@ -100,6 +103,32 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
           return;
         }
         dispatch({ type: 'SET_TESTING', value: false });
+      }
+      // Test OpenAI Compatible connections (LLM and Embedding)
+      if (state.provider === 'openai_compat') {
+        if (!state.openaiCompatLlmUrl.trim() && !state.openaiCompatEmbeddingUrl.trim()) {
+          return; // Block if neither URL is filled
+        }
+        if (state.openaiCompatLlmUrl.trim()) {
+          dispatch({ type: 'SET_OPENAI_COMPAT_LLM_STATUS', status: 'checking' });
+          try {
+            await testOpenAICompatConnection(state.openaiCompatLlmUrl, state.openaiCompatApiKey || undefined);
+            dispatch({ type: 'SET_OPENAI_COMPAT_LLM_STATUS', status: 'connected' });
+          } catch (e) {
+            dispatch({ type: 'SET_OPENAI_COMPAT_LLM_STATUS', status: 'error', error: String(e) });
+            return; // Block Next
+          }
+        }
+        if (state.openaiCompatEmbeddingUrl.trim()) {
+          dispatch({ type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS', status: 'checking' });
+          try {
+            await testOpenAICompatConnection(state.openaiCompatEmbeddingUrl, state.openaiCompatApiKey || undefined);
+            dispatch({ type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS', status: 'connected' });
+          } catch (e) {
+            dispatch({ type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS', status: 'error', error: String(e) });
+            return; // Block Next
+          }
+        }
       }
       await saveProviderSettings();
     }
