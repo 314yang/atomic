@@ -33,6 +33,9 @@ impl Default for EmbeddingConfig {
 pub struct LlmConfig {
     pub model: String,
     pub params: GenerationParams,
+    /// Language instruction for responses (e.g., "English", "Chinese")
+    /// Appended to system prompt as "Answer in {language}."
+    pub language: Option<String>,
 }
 
 impl LlmConfig {
@@ -40,11 +43,17 @@ impl LlmConfig {
         Self {
             model: model.into(),
             params: GenerationParams::default(),
+            language: None,
         }
     }
 
     pub fn with_params(mut self, params: GenerationParams) -> Self {
         self.params = params;
+        self
+    }
+
+    pub fn with_language(mut self, language: impl Into<String>) -> Self {
+        self.language = Some(language.into());
         self
     }
 }

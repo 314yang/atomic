@@ -177,7 +177,19 @@ pub async fn complete(
     messages: &[Message],
     config: &LlmConfig,
 ) -> Result<CompletionResponse, ProviderError> {
-    let api_messages: Vec<ApiMessage> = messages.iter().map(convert_message).collect();
+    // Attach language instruction to system prompt if specified
+    let mut api_messages: Vec<ApiMessage> = Vec::with_capacity(messages.len());
+    for msg in messages {
+        let mut converted = convert_message(msg);
+        if msg.role.as_str() == "system" {
+            if let Some(ref lang) = config.language {
+                if !converted.content.is_empty() {
+                    converted.content = format!("{}\n\nAnswer in {}.", converted.content, lang);
+                }
+            }
+        }
+        api_messages.push(converted);
+    }
 
     // Build format if structured output is requested
     let format = config
@@ -249,7 +261,19 @@ pub async fn complete_with_tools(
     tools: &[ToolDefinition],
     config: &LlmConfig,
 ) -> Result<CompletionResponse, ProviderError> {
-    let api_messages: Vec<ApiMessage> = messages.iter().map(convert_message).collect();
+    // Attach language instruction to system prompt if specified
+    let mut api_messages: Vec<ApiMessage> = Vec::with_capacity(messages.len());
+    for msg in messages {
+        let mut converted = convert_message(msg);
+        if msg.role.as_str() == "system" {
+            if let Some(ref lang) = config.language {
+                if !converted.content.is_empty() {
+                    converted.content = format!("{}\n\nAnswer in {}.", converted.content, lang);
+                }
+            }
+        }
+        api_messages.push(converted);
+    }
     let api_tools: Option<Vec<ApiTool>> = if tools.is_empty() {
         None
     } else {
@@ -328,7 +352,19 @@ pub async fn complete_streaming_with_tools(
     config: &LlmConfig,
     on_delta: StreamCallback,
 ) -> Result<CompletionResponse, ProviderError> {
-    let api_messages: Vec<ApiMessage> = messages.iter().map(convert_message).collect();
+    // Attach language instruction to system prompt if specified
+    let mut api_messages: Vec<ApiMessage> = Vec::with_capacity(messages.len());
+    for msg in messages {
+        let mut converted = convert_message(msg);
+        if msg.role.as_str() == "system" {
+            if let Some(ref lang) = config.language {
+                if !converted.content.is_empty() {
+                    converted.content = format!("{}\n\nAnswer in {}.", converted.content, lang);
+                }
+            }
+        }
+        api_messages.push(converted);
+    }
     let api_tools: Option<Vec<ApiTool>> = if tools.is_empty() {
         None
     } else {

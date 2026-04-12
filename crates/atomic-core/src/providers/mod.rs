@@ -43,6 +43,8 @@ impl ProviderType {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderConfig {
     pub provider_type: ProviderType,
+    // Global settings
+    pub language: String,
     // OpenRouter settings
     pub openrouter_api_key: Option<String>,
     pub openrouter_embedding_model: String,
@@ -74,6 +76,7 @@ impl ProviderConfig {
 
         ProviderConfig {
             provider_type,
+            language: settings.get("language").cloned().unwrap_or_else(|| "English".to_string()),
             openrouter_api_key: settings.get("openrouter_api_key").cloned(),
             openrouter_embedding_model: settings.get("embedding_model")
                 .cloned()

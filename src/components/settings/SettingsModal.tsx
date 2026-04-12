@@ -288,6 +288,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [isLoadingOllamaModels, setIsLoadingOllamaModels] = useState(false);
 
   // Common settings
+  const [language, setLanguage] = useState('English');
   const [autoTaggingEnabled, setAutoTaggingEnabled] = useState(true);
   const [embeddingModel, setEmbeddingModel] = useState('openai/text-embedding-3-small');
   const [taggingModel, setTaggingModel] = useState('openai/gpt-4o-mini');
@@ -670,6 +671,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const p = settings.provider as 'openrouter' | 'ollama' | 'openai_compat' | undefined;
     setTheme((settings.theme as Theme) || 'obsidian');
     setFont((settings.font as Font) || 'ibm-plex-sans');
+    setLanguage(settings.language || 'English');
     setProvider(p || 'openrouter');
     setApiKey(settings.openrouter_api_key || '');
     setOpenrouterContextLength(settings.openrouter_context_length || '');
@@ -990,6 +992,24 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     />
                   </div>
 
+                  {/* Language Selector */}
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-[var(--color-text-primary)]">
+                      Language
+                    </label>
+                    <p className="text-xs text-[var(--color-text-secondary)]">
+                      Language for AI responses (e.g., English, 中文, 日本語)
+                    </p>
+                    <input
+                      type="text"
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                      onBlur={() => autoSave('language', language)}
+                      placeholder={language || 'English'}
+                      className="w-full px-3 py-2 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-md text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-colors duration-150"
+                    />
+                  </div>
+
                   {/* Auto-tagging Toggle Section */}
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
@@ -1221,18 +1241,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             value={wikiGenerationPrompt}
                             onChange={(e) => setWikiGenerationPrompt(e.target.value)}
                             onBlur={() => autoSave('wiki_generation_prompt', wikiGenerationPrompt)}
-                            placeholder={"You are synthesizing a wiki article based on the user's personal knowledge base. Write a well-structured, informative article that summarizes what is known about the topic.\n\nGuidelines:\n- Use markdown formatting with ## for main sections and ### for subsections\n- Every factual claim MUST have a citation using [N] notation\n- Place citations immediately after the relevant statement\n- If sources contain contradictions, note them\n- Structure logically: overview first, then thematic sections\n- Keep tone informative and neutral\n- Do not invent information not present in the sources\n- When mentioning topics that have their own articles in the knowledge base, use [[Topic Name]] wiki-link notation to cross-reference them\n- Only use [[wiki links]] for topics listed in the EXISTING WIKI ARTICLES section provided\n- Do not force wiki links where they don't fit naturally"}
                             rows={8}
                             className="w-full px-3 py-2 rounded-md bg-[var(--color-bg-main)] border border-[var(--color-border)] text-sm text-[var(--color-text-primary)] font-mono resize-y placeholder:text-[var(--color-text-secondary)]/40"
                           />
-                          {wikiGenerationPrompt && (
-                            <button
-                              onClick={() => { setWikiGenerationPrompt(''); autoSave('wiki_generation_prompt', ''); }}
-                              className="text-xs text-[var(--color-accent)] hover:underline"
-                            >
-                              Reset to default
-                            </button>
-                          )}
                         </div>
 
                         {/* Wiki Update Prompt */}
@@ -1247,18 +1258,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             value={wikiUpdatePrompt}
                             onChange={(e) => setWikiUpdatePrompt(e.target.value)}
                             onBlur={() => autoSave('wiki_update_prompt', wikiUpdatePrompt)}
-                            placeholder={"e.g. Write in a casual, conversational tone. Focus on practical implications rather than theory."}
                             rows={4}
                             className="w-full px-3 py-2 rounded-md bg-[var(--color-bg-main)] border border-[var(--color-border)] text-sm text-[var(--color-text-primary)] font-mono resize-y placeholder:text-[var(--color-text-secondary)]/40"
                           />
-                          {wikiUpdatePrompt && (
-                            <button
-                              onClick={() => { setWikiUpdatePrompt(''); autoSave('wiki_update_prompt', ''); }}
-                              className="text-xs text-[var(--color-accent)] hover:underline"
-                            >
-                              Reset to default
-                            </button>
-                          )}
                         </div>
 
                         {/* Chat Model */}
@@ -1708,6 +1710,52 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                               { value: '300', label: '5 minutes' },
                               { value: '600', label: '10 minutes' },
                             ]}
+                          />
+                        </div>
+
+                        {/* Wiki Strategy */}
+                        <div className="space-y-1">
+                          <label className="block text-sm font-medium text-[var(--color-text-primary)]">
+                            Wiki Strategy
+                          </label>
+                          <p className="text-xs text-[var(--color-text-secondary)]">
+                            How source material is selected for wiki articles
+                          </p>
+                          <CustomSelect
+                            value={wikiStrategy}
+                            onChange={(v) => { setWikiStrategy(v); autoSave('wiki_strategy', v); }}
+                            options={[
+                              { value: 'centroid', label: 'Centroid — rank chunks by embedding similarity' },
+                              { value: 'agentic', label: 'Agentic — AI agent searches and curates sources' },
+                            ]}
+                          />
+                        </div>
+
+                        {/* Wiki Generation Prompt */}
+                        <div className="space-y-1">
+                          <label className="block text-sm font-medium text-[var(--color-text-primary)]">
+                            Wiki Generation Prompt
+                          </label>
+                          <textarea
+                            value={wikiGenerationPrompt}
+                            onChange={(e) => setWikiGenerationPrompt(e.target.value)}
+                            onBlur={() => autoSave('wiki_generation_prompt', wikiGenerationPrompt)}
+                            rows={4}
+                            className="w-full px-3 py-2 rounded-md bg-[var(--color-bg-main)] border border-[var(--color-border)] text-sm text-[var(--color-text-primary)] font-mono resize-y placeholder:text-[var(--color-text-secondary)]/40"
+                          />
+                        </div>
+
+                        {/* Wiki Update Prompt */}
+                        <div className="space-y-1">
+                          <label className="block text-sm font-medium text-[var(--color-text-primary)]">
+                            Wiki Update Prompt
+                          </label>
+                          <textarea
+                            value={wikiUpdatePrompt}
+                            onChange={(e) => setWikiUpdatePrompt(e.target.value)}
+                            onBlur={() => autoSave('wiki_update_prompt', wikiUpdatePrompt)}
+                            rows={3}
+                            className="w-full px-3 py-2 rounded-md bg-[var(--color-bg-main)] border border-[var(--color-border)] text-sm text-[var(--color-text-primary)] font-mono resize-y placeholder:text-[var(--color-text-secondary)]/40"
                           />
                         </div>
                       </div>

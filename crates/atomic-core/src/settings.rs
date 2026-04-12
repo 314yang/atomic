@@ -3,6 +3,7 @@
 //! This module provides key-value storage for application configuration.
 
 use crate::error::AtomicCoreError;
+use crate::wiki;
 use rusqlite::Connection;
 use std::collections::HashMap;
 
@@ -12,6 +13,7 @@ pub const DEFAULT_OLLAMA_HOST: &str = "http://127.0.0.1:11434";
 /// Default settings with their values
 pub const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("provider", "openrouter"),
+    ("language", "English"),
     ("ollama_host", DEFAULT_OLLAMA_HOST),
     ("ollama_embedding_model", "nomic-embed-text"),
     ("ollama_llm_model", "llama3.2"),
@@ -31,17 +33,18 @@ pub const DEFAULT_SETTINGS: &[(&str, &str)] = &[
     ("openai_compat_embedding_dimension", "1536"),
     ("openai_compat_context_length", "65536"),
     ("openai_compat_timeout_secs", "300"), // 5 minutes default for OpenAI-compatible servers
-    ("wiki_generation_prompt", ""),
-    ("wiki_update_prompt", ""),
-    // Scheduled tasks — see crate::scheduler::state for key format
-    ("task.daily_briefing.enabled", "true"),
-    ("task.daily_briefing.interval_hours", "24"),
+    // Wiki prompts - use default values from wiki module
+    (
+        "wiki_generation_prompt",
+        wiki::WIKI_GENERATION_SYSTEM_PROMPT,
+    ),
+    ("wiki_update_prompt", wiki::WIKI_UPDATE_SYSTEM_PROMPT),
 ];
 
 /// Migrate settings - add any missing default settings
 pub fn migrate_settings(conn: &Connection) -> Result<(), AtomicCoreError> {
     for (key, default_value) in DEFAULT_SETTINGS {
-        // Only set if the key doesn't exist
+        // Check if key exists
         let exists: bool = conn
             .query_row(
                 "SELECT 1 FROM settings WHERE key = ?1",
@@ -50,7 +53,15 @@ pub fn migrate_settings(conn: &Connection) -> Result<(), AtomicCoreError> {
             )
             .unwrap_or(false);
 
-        if !exists {
+        // Get current value
+        let current = if exists {
+            get_setting(conn, key).ok().unwrap_or_default()
+        } else {
+            String::new()
+        };
+
+        // Set default if key doesn't exist or current value is empty
+        if !exists || current.is_empty() {
             set_setting(conn, key, default_value)?;
         }
     }
@@ -87,7 +98,7 @@ pub fn get_setting_or_default(conn: &Connection, key: &str) -> String {
     })
 }
 
-/// Get all settings as a HashMap
+/// Get all settings as a HashMap, filling in defaults for missing or empty values
 pub fn get_all_settings(conn: &Connection) -> Result<HashMap<String, String>, AtomicCoreError> {
     let mut stmt = conn
         .prepare("SELECT key, value FROM settings")?;
@@ -98,7 +109,17 @@ pub fn get_all_settings(conn: &Connection) -> Result<HashMap<String, String>, At
         })?
         .collect::<Result<HashMap<_, _>, _>>()?;
 
-    Ok(settings)
+    // Fill in defaults for missing or empty values
+    let mut result = settings;
+    for (key, default_value) in DEFAULT_SETTINGS.iter() {
+        let key_str = *key;
+        let current = result.get(key_str);
+        if current.is_none() || current.map(|s| s.is_empty()).unwrap_or(false) {
+            result.insert(key_str.to_string(), default_value.to_string());
+        }
+    }
+
+    Ok(result)
 }
 
 /// Get a single setting by key

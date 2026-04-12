@@ -4,8 +4,17 @@ import type { AvailableModel, OllamaModel } from '../../lib/api';
 export type StepId =
   | 'welcome'
   | 'ai-provider'
+  | 'tag-categories'
   | 'integrations'
   | 'tutorial';
+
+export const DEFAULT_TAG_CATEGORIES = [
+  'Topics',
+  'People',
+  'Locations',
+  'Organizations',
+  'Events',
+] as const;
 
 export interface OnboardingState {
   currentStep: number;
@@ -51,6 +60,13 @@ export interface OnboardingState {
   openaiCompatLlmError: string | null;
   openaiCompatEmbeddingStatus: 'idle' | 'checking' | 'connected' | 'error';
   openaiCompatEmbeddingError: string | null;
+
+  // Step 3: Tag categories (only shown if auto-tagging is enabled)
+  selectedDefaultCategories: string[];
+  customCategories: string[];
+  customCategoryInput: string;
+  isSavingCategories: boolean;
+  categoriesError: string | null;
 
   // Step 4: Mobile setup
   mobileToken: string | null;
@@ -106,6 +122,13 @@ export type OnboardingAction =
   | { type: 'SET_OPENAI_COMPAT_TIMEOUT_SECS'; value: string }
   | { type: 'SET_OPENAI_COMPAT_LLM_STATUS'; status: 'idle' | 'checking' | 'connected' | 'error'; error?: string }
   | { type: 'SET_OPENAI_COMPAT_EMBEDDING_STATUS'; status: 'idle' | 'checking' | 'connected' | 'error'; error?: string }
+  // Tag categories
+  | { type: 'TOGGLE_DEFAULT_CATEGORY'; name: string }
+  | { type: 'SET_CUSTOM_CATEGORY_INPUT'; value: string }
+  | { type: 'ADD_CUSTOM_CATEGORY' }
+  | { type: 'REMOVE_CUSTOM_CATEGORY'; name: string }
+  | { type: 'SET_SAVING_CATEGORIES'; value: boolean }
+  | { type: 'SET_CATEGORIES_ERROR'; error: string | null }
   // Mobile
   | { type: 'SET_MOBILE_TOKEN'; token: string | null }
   // Data loading
@@ -155,6 +178,11 @@ const initialState: OnboardingState = {
   openaiCompatLlmError: null,
   openaiCompatEmbeddingStatus: 'idle',
   openaiCompatEmbeddingError: null,
+  selectedDefaultCategories: [...DEFAULT_TAG_CATEGORIES],
+  customCategories: [],
+  customCategoryInput: '',
+  isSavingCategories: false,
+  categoriesError: null,
   mobileToken: null,
   mobileTokenName: 'mobile-setup',
   feedUrl: '',
@@ -247,6 +275,47 @@ function reducer(state: OnboardingState, action: OnboardingAction): OnboardingSt
       return { ...state, openaiCompatLlmStatus: action.status, openaiCompatLlmError: action.error || null };
     case 'SET_OPENAI_COMPAT_EMBEDDING_STATUS':
       return { ...state, openaiCompatEmbeddingStatus: action.status, openaiCompatEmbeddingError: action.error || null };
+    // Tag categories
+    case 'TOGGLE_DEFAULT_CATEGORY': {
+      const has = state.selectedDefaultCategories.includes(action.name);
+      return {
+        ...state,
+        selectedDefaultCategories: has
+          ? state.selectedDefaultCategories.filter(n => n !== action.name)
+          : [...state.selectedDefaultCategories, action.name],
+        categoriesError: null,
+      };
+    }
+    case 'SET_CUSTOM_CATEGORY_INPUT':
+      return { ...state, customCategoryInput: action.value, categoriesError: null };
+    case 'ADD_CUSTOM_CATEGORY': {
+      const trimmed = state.customCategoryInput.trim();
+      if (!trimmed) return state;
+      if (trimmed.includes('/')) {
+        return { ...state, categoriesError: 'Category names cannot contain "/".' };
+      }
+      const existsInDefaults = DEFAULT_TAG_CATEGORIES.some(d => d.toLowerCase() === trimmed.toLowerCase());
+      const existsInCustom = state.customCategories.some(c => c.toLowerCase() === trimmed.toLowerCase());
+      if (existsInDefaults || existsInCustom) {
+        return { ...state, categoriesError: `"${trimmed}" is already in the list.` };
+      }
+      return {
+        ...state,
+        customCategories: [...state.customCategories, trimmed],
+        customCategoryInput: '',
+        categoriesError: null,
+      };
+    }
+    case 'REMOVE_CUSTOM_CATEGORY':
+      return {
+        ...state,
+        customCategories: state.customCategories.filter(n => n !== action.name),
+        categoriesError: null,
+      };
+    case 'SET_SAVING_CATEGORIES':
+      return { ...state, isSavingCategories: action.value };
+    case 'SET_CATEGORIES_ERROR':
+      return { ...state, categoriesError: action.error };
     case 'SET_MOBILE_TOKEN':
       return { ...state, mobileToken: action.token };
     case 'SET_FEED_URL':
