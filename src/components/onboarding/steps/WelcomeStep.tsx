@@ -1,17 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Button } from '../../ui/Button';
 import { isDesktopApp, getTransport, switchTransport } from '../../../lib/transport';
+import { verifyProviderConfigured } from '../../../lib/api';
 import type { OnboardingState, OnboardingAction } from '../useOnboardingState';
 
 interface WelcomeStepProps {
   state: OnboardingState;
   dispatch: React.Dispatch<OnboardingAction>;
   onNext: () => void;
+  onComplete: () => void;
 }
 
 type SetupMode = 'checking' | 'claim' | 'manual';
 
-export function WelcomeStep({ state, dispatch, onNext }: WelcomeStepProps) {
+export function WelcomeStep({ state, dispatch, onNext, onComplete }: WelcomeStepProps) {
   const isDesktop = isDesktopApp();
   const [setupMode, setSetupMode] = useState<SetupMode>('checking');
   const [isClaiming, setIsClaiming] = useState(false);
@@ -43,6 +45,20 @@ export function WelcomeStep({ state, dispatch, onNext }: WelcomeStepProps) {
       });
   }, [isDesktop, dispatch]);
 
+  // If already connected, auto-check provider config and navigate
+  useEffect(() => {
+    if (isDesktop) return;
+    if (!getTransport().isConnected()) return;
+
+    verifyProviderConfigured().then(configured => {
+      if (configured) {
+        onComplete();
+      } else {
+        onNext();
+      }
+    });
+  }, []);
+
   const handleClaim = async () => {
     setIsClaiming(true);
     setClaimError(null);
@@ -73,7 +89,8 @@ export function WelcomeStep({ state, dispatch, onNext }: WelcomeStepProps) {
     dispatch({ type: 'SET_TESTING_SERVER', value: true });
     dispatch({ type: 'SET_SERVER_TEST', result: null });
     try {
-      const resp = await fetch(`${state.serverUrl.trim().replace(/\/$/, '')}/health`);
+      // Use /api/setup/status which doesn't require auth
+      const resp = await fetch(`${state.serverUrl.trim().replace(/\/$/, '')}/api/setup/status`);
       if (resp.ok) {
         dispatch({ type: 'SET_SERVER_TEST', result: 'success' });
       } else {
@@ -92,7 +109,12 @@ export function WelcomeStep({ state, dispatch, onNext }: WelcomeStepProps) {
         baseUrl: state.serverUrl.trim().replace(/\/$/, ''),
         authToken: state.serverToken.trim(),
       });
-      onNext();
+      const configured = await verifyProviderConfigured();
+      if (configured) {
+        onComplete();
+      } else {
+        onNext();
+      }
     } catch (e) {
       dispatch({ type: 'SET_SERVER_TEST', result: 'error', error: String(e) });
     }
@@ -205,25 +227,6 @@ export function WelcomeStep({ state, dispatch, onNext }: WelcomeStepProps) {
         <Button onClick={onNext}>
           Continue
         </Button>
-      </div>
-    );
-  }
-
-  // Web mode: already connected (e.g. returning user with saved config)
-  const isConnected = getTransport().isConnected();
-
-  if (isConnected) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-center space-y-6 px-8">
-        <div className="w-16 h-16 rounded-2xl bg-green-500/10 flex items-center justify-center">
-          <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold text-[var(--color-text-primary)] mb-2">Connected</h2>
-          <p className="text-[var(--color-text-secondary)]">You're connected to an Atomic server. Let's configure your AI provider.</p>
-        </div>
       </div>
     );
   }
