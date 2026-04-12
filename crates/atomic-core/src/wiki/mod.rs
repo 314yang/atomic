@@ -616,11 +616,13 @@ pub(crate) async fn call_llm_for_wiki_typed<T: DeserializeOwned>(
 
     let messages = vec![Message::system(system_prompt), Message::user(user_content)];
 
-    let llm_config = LlmConfig::new(model).with_params(
-        GenerationParams::new()
-            .with_temperature(0.3)
-            .with_structured_output(StructuredOutputSchema::new(schema_name, schema)),
-    );
+    let llm_config = LlmConfig::new(model)
+        .with_params(
+            GenerationParams::new()
+                .with_temperature(0.3)
+                .with_structured_output(StructuredOutputSchema::new(schema_name, schema)),
+        )
+        .with_language(provider_config.language.clone());
 
     let provider = get_llm_provider(provider_config).map_err(|e| e.to_string())?;
 

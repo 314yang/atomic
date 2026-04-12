@@ -196,7 +196,9 @@ async fn get_merge_suggestions(
         params = params.with_supported_parameters(supported);
     }
 
-    let llm_config = LlmConfig::new(model).with_params(params);
+    let llm_config = LlmConfig::new(model)
+        .with_params(params)
+        .with_language(provider_config.language.clone());
     let provider = get_llm_provider(provider_config).map_err(|e| e.to_string())?;
 
     let mut last_error = String::new();

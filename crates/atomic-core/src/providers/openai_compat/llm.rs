@@ -242,7 +242,21 @@ async fn complete_internal(
     tools: &[ToolDefinition],
     config: &LlmConfig,
 ) -> Result<CompletionResponse, ProviderError> {
-    let api_messages: Vec<ApiMessage> = messages.iter().map(convert_message).collect();
+    // Attach language instruction to system prompt if specified
+    let api_messages: Vec<ApiMessage> = messages
+        .iter()
+        .map(|msg| {
+            let mut converted = convert_message(msg);
+            if msg.role.as_str() == "system" {
+                if let Some(ref lang) = config.language {
+                    if let Some(ref content) = converted.content {
+                        converted.content = Some(format!("{}\n\nAnswer in {}.", content, lang));
+                    }
+                }
+            }
+            converted
+        })
+        .collect();
     let api_tools: Option<Vec<ApiTool>> = if tools.is_empty() {
         None
     } else {

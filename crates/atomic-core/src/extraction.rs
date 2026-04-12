@@ -262,7 +262,9 @@ pub async fn extract_tags_from_content(
         params = params.with_supported_parameters(supported);
     }
 
-    let llm_config = LlmConfig::new(model).with_params(params);
+    let llm_config = LlmConfig::new(model)
+        .with_params(params)
+        .with_language(provider_config.language.clone());
 
     let provider = get_llm_provider(provider_config).map_err(|e| e.to_string())?;
 
@@ -354,7 +356,9 @@ pub async fn extract_tags_from_chunk(
         params = params.with_supported_parameters(supported);
     }
 
-    let llm_config = LlmConfig::new(model).with_params(params);
+    let llm_config = LlmConfig::new(model)
+        .with_params(params)
+        .with_language(provider_config.language.clone());
 
     let provider = get_llm_provider(provider_config).map_err(|e| e.to_string())?;
 
@@ -718,7 +722,9 @@ pub async fn consolidate_atom_tags(
         params = params.with_supported_parameters(supported);
     }
 
-    let llm_config = LlmConfig::new(model).with_params(params);
+    let llm_config = LlmConfig::new(model)
+        .with_params(params)
+        .with_language(provider_config.language.clone());
 
     let provider = get_llm_provider(provider_config).map_err(|e| e.to_string())?;
 

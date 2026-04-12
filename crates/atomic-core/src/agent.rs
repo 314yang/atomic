@@ -415,11 +415,13 @@ where
     let max_iterations = 10;
 
     for _iteration in 0..max_iterations {
-        let config = LlmConfig::new(&model).with_params(
-            GenerationParams::new()
-                .with_temperature(0.7)
-                .with_max_tokens(4000),
-        );
+        let config = LlmConfig::new(&model)
+            .with_params(
+                GenerationParams::new()
+                    .with_temperature(0.7)
+                    .with_max_tokens(4000),
+            )
+            .with_language(provider_config.language.clone());
 
         // Accumulate streaming content. The Box callback captures an Arc<Mutex<String>>
         // because we can't capture `on_event` (lifetime/Send issues with Box<dyn Fn>).

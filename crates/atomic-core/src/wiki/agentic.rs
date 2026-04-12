@@ -317,7 +317,8 @@ async fn run_research(
     max_source_tokens: usize,
 ) -> Result<(), String> {
     let tools = research_tools();
-    let llm_config = LlmConfig::new(model);
+    let llm_config = LlmConfig::new(model)
+        .with_language(provider_config.language.clone());
     let provider = get_llm_provider(provider_config).map_err(|e| e.to_string())?;
 
     for iteration in 0..MAX_RESEARCH_ITERATIONS {
