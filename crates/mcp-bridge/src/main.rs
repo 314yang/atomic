@@ -6,6 +6,7 @@
 //! This implements the MCP Streamable HTTP transport protocol, converting between
 //! stdio JSON-RPC and HTTP with proper session management.
 
+use clap::Parser;
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -17,6 +18,13 @@ use tracing;
 const DEFAULT_PORT: u16 = 44380;
 const DEFAULT_HOST: &str = "127.0.0.1";
 const MCP_PROTOCOL_VERSION: &str = "2025-03-26";
+
+#[derive(Parser, Debug)]
+#[command(author, version, about)]
+struct Args {
+    #[arg(short, long)]
+    token: Option<String>,
+}
 
 /// JSON-RPC error response
 #[derive(Serialize)]
@@ -131,6 +139,7 @@ async fn process_message(
     client: &reqwest::Client,
     endpoint: &str,
     session_id: Arc<Mutex<Option<String>>>,
+    api_token: &Option<String>,
     line: String,
 ) {
     // Parse the message to get ID and method
@@ -147,6 +156,11 @@ async fn process_message(
         .header("Content-Type", "application/json")
         .header("Accept", "application/json, text/event-stream")
         .header("Mcp-Protocol-Version", MCP_PROTOCOL_VERSION);
+
+    // Add API token for authentication
+    if let Some(token) = api_token {
+        request = request.header("Authorization", format!("Bearer {}", token));
+    }
 
     // Add session ID if we have one (not for initialize request)
     let current_session = session_id.lock().unwrap().clone();
@@ -231,7 +245,14 @@ async fn main() {
         .with_writer(std::io::stderr)
         .init();
 
-    // Parse configuration from environment or args
+    // Parse CLI arguments and environment variables
+    let args = Args::parse();
+    let api_token = args.token.or_else(|| env::var("ATOMIC_API_TOKEN").ok());
+
+    if api_token.is_none() {
+        tracing::warn!("No API token configured. Use --token flag or ATOMIC_API_TOKEN env var.");
+    }
+
     let port: u16 = env::var("ATOMIC_PORT")
         .ok()
         .and_then(|p| p.parse().ok())
@@ -244,6 +265,7 @@ async fn main() {
         version = env!("CARGO_PKG_VERSION"),
         endpoint = %endpoint,
         protocol_version = MCP_PROTOCOL_VERSION,
+        has_token = api_token.is_some(),
         "Atomic MCP Bridge starting"
     );
 
@@ -279,6 +301,6 @@ async fn main() {
 
     // Process messages from stdin
     while let Some(line) = rx.recv().await {
-        process_message(&client, &endpoint, session_id.clone(), line).await;
+        process_message(&client, &endpoint, session_id.clone(), &api_token, line).await;
     }
 }
